@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sohbet Odası</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        .chat-full { min-height: 80vh; display: flex; flex-direction: column; }
+        .chat-full .chat-messages { flex: 1; max-height: none; min-height: 50vh; }
+        .room-header { text-align: center; padding: 30px 0 10px; }
+        .room-header h1 { font-size: 28px; }
+        .room-header .people { color: var(--text2); font-size: 13px; margin-top: 8px; }
+        .typing-indicator { color: var(--text3); font-size: 12px; padding: 4px 20px; font-style: italic; min-height: 20px; }
+    </style>
+</head>
+<body>
+    <div class="layout">
+        <div class="room-header">
+            <h1>💬 Sohbet Odası</h1>
+            <div style="margin:8px 0;font-size:13px;">
+                <a href="/" style="color:var(--blue);text-decoration:none;margin:0 8px;">📁 Dosyalar</a>
+                <a href="/mail" style="color:var(--blue);text-decoration:none;margin:0 8px;">📧 Mail</a>
+                <a href="/admin" style="color:var(--text3);text-decoration:none;margin:0 8px;">⚙ Admin</a>
+                <a href="/logout" style="color:var(--text3);text-decoration:none;margin:0 8px;">🚪 Çıkış</a>
+            </div>
+            <div class="people" id="online-bar"></div>
+        </div>
+
+        <div class="card chat-full">
+            <div id="chat-nick-setup" class="chat-nick-setup">
+                <h3>Sohbete katılmak için adını seç</h3>
+                <input class="input" type="text" id="nick-input" placeholder="Takma adın..." maxlength="20" style="max-width:280px;display:inline-block;">
+                <div class="nick-colors" id="nick-colors">
+                    <div class="nick-color selected" data-color="#58a6ff" style="background:#58a6ff;"></div>
+                    <div class="nick-color" data-color="#f78166" style="background:#f78166;"></div>
+                    <div class="nick-color" data-color="#3fb950" style="background:#3fb950;"></div>
+                    <div class="nick-color" data-color="#d2a8ff" style="background:#d2a8ff;"></div>
+                    <div class="nick-color" data-color="#ff7b72" style="background:#ff7b72;"></div>
+                    <div class="nick-color" data-color="#79c0ff" style="background:#79c0ff;"></div>
+                    <div class="nick-color" data-color="#ffa657" style="background:#ffa657;"></div>
+                    <div class="nick-color" data-color="#f0883e" style="background:#f0883e;"></div>
+                </div>
+                <button class="btn btn-green" style="max-width:280px;" onclick="setNickname()">Katıl</button>
+            </div>
+            <div id="chat-area" style="display:none;flex:1;display:flex;flex-direction:column;">
+                <div class="chat-messages" id="chat-messages" style="flex:1;max-height:none;">
+                    <div class="chat-empty">Henüz mesaj yok — ilk mesajı sen yaz!</div>
+                </div>
+                <div class="typing-indicator" id="typing"></div>
+                <form class="chat-form" onsubmit="return sendChat()" style="padding:16px 20px;">
+                    <input class="input" type="text" id="chat-input" placeholder="Mesajını yaz..." required maxlength="500" autocomplete="off">
+                    <button type="submit" class="btn btn-green" style="width:auto;margin:0;padding:10px 24px;">Gönder</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card" id="qr-panel">
+            <div class="card-header"><h2>Davet QR</h2></div>
+            <div class="card-body" style="text-align:center;">
+                <canvas id="qr-canvas"></canvas>
+                <div class="qr-url" id="qr-url"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+    <script src="/static/app.js"></script>
+    <script>
+        document.querySelector('.layout').style.maxWidth = '600px';
+        // Hide file-related elements if they exist
+        ['file-table','skeleton-loader','disk-chart'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = 'none';
+        });
+    </script>
+</body>
+</html>

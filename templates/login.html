@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Giriş</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        html, body { height: 100%; }
+        body { overflow-x: hidden; }
+        #sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+        .login-wrap { position: relative; z-index: 2; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 24px 16px; }
+        .login-shell { display: flex; flex-direction: column; align-items: center; width: 100%; }
+        .ascii-logo {
+            margin: 0 0 22px; padding: 0;
+            transform: translateY(-5vh);
+            color: #0252DF;
+            font-family: 'SFMono-Regular', 'Cascadia Code', 'Fira Code', 'Courier New', monospace;
+            font-size: clamp(6px, 1.6vw, 16px);
+            line-height: 1.05;
+            letter-spacing: 0;
+            white-space: pre;
+            text-align: center;
+            text-shadow: 0 0 14px rgba(2,82,223,0.45);
+            max-width: 96vw;
+            overflow: hidden;
+        }
+        .login-card { width: 380px; max-width: 92vw; text-align: center; }
+        .pw-wrap { position: relative; margin-bottom: 10px; }
+        .pw-wrap .input { padding-right: 42px; margin-bottom: 0; }
+        .pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 6px 8px; border-radius: 6px; color: var(--text2); font-size: 15px; line-height: 1; }
+        .pw-toggle:hover { background: var(--hover); color: var(--text); }
+        .caps-warn { display: none; margin: -4px 0 10px; padding: 6px 10px; font-size: 12px; color: var(--accent-gold); background: rgba(197,160,89,0.10); border: 1px solid rgba(197,160,89,0.35); border-radius: 6px; text-align: left; }
+        .caps-warn.show { display: block; }
+        .login-foot { margin-top: 16px; font-size: 11px; color: var(--text3); }
+
+        /* Hatalı giriş + glitch + kırmızı flaş */
+        .login-error { color: var(--danger); margin-bottom: 15px; font-size: 13px; }
+        .login-card.shake { animation: cardShake 0.45s ease; }
+        @keyframes cardShake {
+            0%, 100% { transform: translateX(0); }
+            15% { transform: translateX(-6px); }
+            30% { transform: translateX(5px); }
+            45% { transform: translateX(-4px); }
+            60% { transform: translateX(3px); }
+            80% { transform: translateX(-1px); }
+        }
+        #flash { position: fixed; inset: 0; z-index: 3; pointer-events: none; background: transparent; }
+        #flash.on { animation: redFlash 0.55s ease-out; }
+        @keyframes redFlash {
+            0% { background: rgba(224,108,117,0); }
+            18% { background: rgba(224,108,117,0.22); }
+            100% { background: rgba(224,108,117,0); }
+        }
+        .ascii-logo.glitch { animation: logoGlitch 0.45s steps(2, end) 1; }
+        @keyframes logoGlitch {
+            0% { transform: translateY(-5vh); text-shadow: 0 0 14px rgba(2,82,223,0.45); }
+            25% { transform: translate(-3px, -5vh) skewX(-2deg); text-shadow: 3px 0 rgba(255,45,85,0.75), -3px 0 rgba(0,229,255,0.75); }
+            50% { transform: translate(2px, -5vh) skewX(1.5deg); text-shadow: -2px 0 rgba(255,45,85,0.6), 2px 0 rgba(0,229,255,0.6); }
+            75% { transform: translate(-1px, -5vh); text-shadow: 1px 0 rgba(255,45,85,0.5), -1px 0 rgba(0,229,255,0.5); }
+            100% { transform: translateY(-5vh); text-shadow: 0 0 14px rgba(2,82,223,0.45); }
+        }
+
+        /* Dekoratif ASCII animasyonları */
+        .deco { position: fixed; z-index: 1; white-space: pre; pointer-events: none; user-select: none; line-height: 1; }
+        .deco-agent {
+            left: 1vw; bottom: 1.2vh;
+            font-family: 'SFMono-Regular', 'Courier New', monospace;
+            font-size: clamp(6px, 1.15vw, 13.5px);
+            color: #4A0812;
+            opacity: 1;
+            font-weight: 700;
+            -webkit-text-stroke: 0.35px rgba(198,24,48,0.9);
+            text-shadow: 0 0 12px rgba(170,16,36,0.75), 0 0 2px rgba(230,40,60,0.45);
+        }
+        .deco-earth {
+            right: 1.3vw; top: 50%; transform: translateY(-50%);
+            font-family: 'SFMono-Regular', 'Courier New', monospace;
+            font-size: clamp(6px, 1.1vw, 13px);
+            color: var(--accent-blue);
+            opacity: 0.55;
+            text-shadow: 0 0 10px rgba(88,166,255,0.18);
+        }
+        @media (max-width: 1400px) {
+            .deco-earth { display: block; right: 1vw; font-size: clamp(4px, 0.62vw, 8px); }
+        }
+        @media (max-width: 1050px) { .deco-earth { display: none; } }
+        @media (max-width: 1400px) {
+            .deco-agent { display: block; left: 0.9vw; font-size: clamp(5px, 0.72vw, 9.5px); }
+        }
+        @media (max-width: 850px) { .deco-agent { display: none; } }
+        @media (prefers-reduced-motion: reduce) { .deco { opacity: 0.4; } }
+    </style>
+</head>
+<body>
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <div id="flash" aria-hidden="true"></div>
+    <pre class="deco deco-agent" id="agent-art" aria-hidden="true"></pre>
+    <pre class="deco deco-earth" id="earth-art" aria-hidden="true"></pre>
+
+    <div class="login-wrap">
+        <div class="login-shell">
+<pre class="ascii-logo" aria-label="Yıldırım Tuna">  _____                              __    __     _       _____                        _
+  \_   \_ __  ___  __ _ _ __   ___  / / /\ \ \___| |__   /__   \_   _ _ __  _ __   ___| |
+   / /\/ '_ \/ __|/ _` | '_ \ / _ \ \ \/  \/ / _ \ '_ \    / /\/ | | | '_ \| '_ \ / _ \ |
+/\/ /_ | | | \__ \ (_| | | | |  __/  \  /\  /  __/ |_) |  / /  | |_| | | | | | | |  __/ |
+\____/ |_| |_|___/\__,_|_| |_|\___|___\/  \/ \___|_.__/___\/    \__,_|_| |_|_| |_|\___|_|
+                                 |_____|             |_____|                             </pre>
+
+            <div class="card login-card">
+                <div class="card-body">
+                    <h2 style="margin-bottom:20px;">Yetkili Girişi</h2>
+                    __ERR__
+                    <form method="POST" action="/login">
+                        <input class="input" type="text" name="username" placeholder="Kullanıcı adı" autocomplete="username" required style="margin-bottom:10px;">
+                        <div class="pw-wrap">
+                            <input class="input" id="login-password" type="password" name="password" placeholder="Şifre" autocomplete="current-password" autofocus required>
+                            <button type="button" class="pw-toggle" id="pw-toggle" aria-label="Şifreyi göster" title="Şifreyi göster">👁</button>
+                        </div>
+                        <div class="caps-warn" id="caps-warn">⚠ Caps Lock açık</div>
+                        <button class="btn btn-green">Giriş</button>
+                    </form>
+                    <div class="login-foot">Yalnızca yetkili kullanıcılar giriş yapabilir.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+(function () {
+    /* ── Şifre göster/gizle + Caps Lock ── */
+    var pw = document.getElementById('login-password');
+    var toggle = document.getElementById('pw-toggle');
+    var warn = document.getElementById('caps-warn');
+    if (toggle && pw) {
+        toggle.addEventListener('click', function () {
+            var show = pw.type === 'password';
+            pw.type = show ? 'text' : 'password';
+            toggle.textContent = show ? '🙈' : '👁';
+            toggle.setAttribute('aria-label', show ? 'Şifreyi gizle' : 'Şifreyi göster');
+            toggle.setAttribute('title', show ? 'Şifreyi gizle' : 'Şifreyi göster');
+            pw.focus();
+        });
+        function checkCaps(e) {
+            if (e.getModifierState && warn) warn.classList.toggle('show', e.getModifierState('CapsLock'));
+        }
+        pw.addEventListener('keydown', checkCaps);
+        pw.addEventListener('keyup', checkCaps);
+    }
+
+    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /* ── 1) Agentmail — fötr şapkalı ajan, ara ara parlar ── */
+    var AGENT_MONO = String.raw`
+
+                q8qq__               _pp8q
+               |8888888q__       _pp888888,
+               q88888888888qqqpp8888888888p
+              .8888888888888888888888888888,
+              q8888888888888888888888888888|
+              "Y8888888888888888888888888PP"
+      __,           '"""^YPP88PPPP"""'           .__
+     q88888qqqq____                    ____pppp88888q,
+   _p888888888888888888qqqqqqqqpppq888888888888888888q,
+  _8888888888888888888888888888888888888888888888888888,
+  88888888888888888888888888888888888888888888888888888P
+     '"""YY88888888888888888888888888888888888PPY"""'
+                ''""""""^YYPPPPPY^""""""''
+
+               qqqq_     ________     _ppp(
+               |88888qqp8888888888qqp88888|
+                88888888888888888888888888
+                8888888888888888888888888P
+             ,  "888888888888888888888888"  _
+            '8q_  "8888888888888888888P"  _p8
+             '888_, "Y88888888888888P' .p88P'
+              '8888q, '"8888888888"  _p888P'
+               '88888q_  "88888P"  _p8888P
+                '888888q_  '""'  _p88888P
+                  888888P'      "888888P
+                   88P"            "Y8P
+
+`;
+
+    var AGENT_COLS = 58, AGENT_ROWS = 28, AGENT_PASS = 2.0, AGENT_HALF = 5.0;
+    var AGENT_LEAN = 0.9, AGENT_SOLID = '8dbqpPYOo0', AGENT_EVERY = 5.0;
+
+    function parseArt(src, cols, rows) {
+        var s = src.replace(/^\n/, '').replace(/\n$/, '');
+        var lines = s.split('\n');
+        while (lines.length < rows) lines.push('');
+        return lines.slice(0, rows).map(function (l) { return (l + ' '.repeat(cols)).slice(0, cols); });
+    }
+
+    function agentFrame(t) {
+        var since = t - 0.5;
+        var at = -Infinity;
+        if (since >= 0) at = agentLo - AGENT_HALF + agentSpan * ((since % AGENT_EVERY) / AGENT_PASS);
+        var out = [];
+        for (var y = 0; y < AGENT_ROWS; y++) {
+            var row = [], line = agentMono[y];
+            for (var x = 0; x < AGENT_COLS; x++) {
+                var ch = line[x];
+                if (ch !== ' ') {
+                    var d = Math.abs(x + AGENT_LEAN * y - at);
+                    var k = d < AGENT_HALF ? 1.0 - d / AGENT_HALF : 0.0;
+                    k = k * k * (3.0 - 2.0 * k);
+                    if (k > 0.55 && AGENT_SOLID.indexOf(ch) !== -1) ch = '/';
+                }
+                row.push(ch);
+            }
+            out.push(row.join(''));
+        }
+        return out.join('\n');
+    }
+
+    var agentMono = parseArt(AGENT_MONO, AGENT_COLS, AGENT_ROWS);
+    var agentLo = Infinity, agentHi = -Infinity;
+    for (var ay = 0; ay < AGENT_ROWS; ay++) {
+        for (var ax = 0; ax < AGENT_COLS; ax++) {
+            if (agentMono[ay][ax] !== ' ') {
+                var pos = ax + AGENT_LEAN * ay;
+                if (pos < agentLo) agentLo = pos;
+                if (pos > agentHi) agentHi = pos;
+            }
+        }
+    }
+    var agentSpan = (agentHi - agentLo) + 2.0 * AGENT_HALF;
+
+    /* ── 2) Earth — dönen aydınlık küre ── */
+    var EARTH_MAP = `
+
+                     ##   ######
+             ###################       #                #
+           ###########   #######                  ###########
+#  ##############   ###  #####         #################################
+   ##############    ##   ##    #    ### ##############################
+    #    #########  ####           # ## ########################   ##
+          ###############         ## ###########################
+           #############           #############################
+           ###########            ### ####  ## ###############  #
+           ##########             ##     ################### #
+            ########              ##### #  #################  #
+             ####  #             ###########################
+               ##                ###############  #########
+                ###              ##############    ##  ###  #
+                  ##             #############     #    ##  #
+                    #####         ############          #   #
+                    ######            #######          ## ##
+                    ########          ######            # ### ##
+                    #########         ######             ##    ###
+                     ########          #####                  #
+                      ######          ###### #               ####
+                      ######           ####  #             #######
+                      ####             ####                ########
+                     ####              ###                 #######
+                     ###                                        ##
+                     ##                                               #
+                     ##
+                     #
+
+
+                       #                       ##################
+                    ####        ######################################
+  ####################################################################
+########################################################################
+########################################################################
+`.replace(/^\n/, '').split('\n');
+
+    var EW = 72, EH = 36, EC = 60, ER = 30, SS = 2, DAY = 36.0, ESTART = 20.0, TILT = 0.3;
+    var E_LAND = ':+*#%@';
+    var eCx = EC / 2.0, eCy = ER / 2.0, eR = ER / 2.0 - 1.0;
+    var land = new Float32Array(EW * EH);
+    for (var er = 0; er < EH; er++) {
+        var erow = (EARTH_MAP[er] || '') + ' '.repeat(EW);
+        for (var ec = 0; ec < EW; ec++) land[er * EW + ec] = erow[ec] === '#' ? 1.0 : 0.0;
+    }
+
+    function landAt(u, v) {
+        var x = u - 0.5;
+        var y = Math.min(EH - 1.0, Math.max(0.0, v - 0.5));
+        var x0 = Math.floor(x), y0 = Math.floor(y);
+        var fx = x - x0, fy = y - y0, y1 = Math.min(EH - 1, y0 + 1);
+        var a = ((x0 % EW) + EW) % EW, b = (a + 1) % EW;
+        var top = land[y0 * EW + a] * (1 - fx) + land[y0 * EW + b] * fx;
+        var bot = land[y1 * EW + a] * (1 - fx) + land[y1 * EW + b] * fx;
+        return top * (1 - fy) + bot * fy;
+    }
+
+    var em = Math.hypot(-0.42, 0.28, 0.86);
+    var elx = -0.42 / em, ely = 0.28 / em, elz = 0.86 / em;
+    var ehm = Math.hypot(elx, ely, elz + 1.0);
+    var ehx = elx / ehm, ehy = ely / ehm, ehz = (elz + 1.0) / ehm;
+
+    var eCells = [];
+    var cT = Math.cos(TILT), sT = Math.sin(TILT);
+    for (var r = 0; r < ER; r++) {
+        for (var c = 0; c < EC; c++) {
+            var samples = [];
+            for (var j = 0; j < SS; j++) {
+                for (var i = 0; i < SS; i++) {
+                    var px = (c + (i + 0.5) / SS - eCx) / (2.0 * eR);
+                    var py = (eCy - r - (j + 0.5) / SS) / eR;
+                    var dd = px * px + py * py;
+                    if (dd >= 1.0) continue;
+                    var pz = Math.sqrt(1.0 - dd);
+                    var wy = py * cT + pz * sT;
+                    var wz = pz * cT - py * sT;
+                    var lat = Math.asin(Math.max(-1.0, Math.min(1.0, wy)));
+                    var lon = Math.atan2(px, wz);
+                    var diff = Math.max(0.0, px * elx + py * ely + pz * elz);
+                    var spec = Math.pow(Math.max(0.0, px * ehx + py * ehy + pz * ehz), 300);
+                    samples.push(lon, ((Math.PI / 2.0 - lat) / Math.PI) * EH, diff, spec);
+                }
+            }
+            eCells.push(samples);
+        }
+    }
+
+    function eInside(c, r) {
+        return c >= 0 && c < EC && r >= 0 && r < ER && (eCells[r * EC + c].length * 2 >= 4 * SS * SS);
+    }
+
+    var eLimb = new Uint8Array(EC * ER);
+    for (var lr = 0; lr < ER; lr++) {
+        for (var lc = 0; lc < EC; lc++) {
+            if (!eInside(lc, lr)) continue;
+            var isLimb = false;
+            for (var dr = -1; dr <= 1 && !isLimb; dr++) {
+                for (var dc = -1; dc <= 1; dc++) {
+                    if (!eInside(lc + dc, lr + dr)) { isLimb = true; break; }
+                }
+            }
+            if (isLimb) eLimb[lr * EC + lc] = 1;
+        }
+    }
+
+    function mulberry32(a) {
+        return function () {
+            a |= 0; a = (a + 0x6D2B79F5) | 0;
+            var t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    var eRand = mulberry32(5);
+    var eStars = new Uint8Array(EC * ER);
+    for (var sr = 0; sr < ER; sr++) {
+        for (var sc = 0; sc < EC; sc++) {
+            var hh = Math.hypot((sc + 0.5 - eCx) / (2.0 * eR), (eCy - sr - 0.5) / eR);
+            if (hh > 1.1 && eRand() < 0.03) eStars[sr * EC + sc] = 1;
+        }
+    }
+
+    function crest(u, v) {
+        var h = Math.sin(Math.floor(u * 1.5) * 12.9898 + Math.floor(v * 1.5) * 78.233) * 43758.5453;
+        return (h - Math.floor(h)) < 0.12;
+    }
+
+    function earthFrame(t) {
+        var turn = ((ESTART - (360.0 * (t % DAY)) / DAY) * Math.PI) / 180.0;
+        var out = [];
+        for (var r = 0; r < ER; r++) {
+            var row = [];
+            for (var c = 0; c < EC; c++) {
+                var idx = r * EC + c;
+                if (!eInside(c, r)) {
+                    row.push(eStars[idx] ? '.' : ' ');
+                    continue;
+                }
+                var s = eCells[idx];
+                var v = 0.0, l = 0.0, g = 0.0, u0 = 0.0, v1 = s.length > 1 ? s[1] : 0.0;
+                for (var i = 0; i < s.length; i += 4) {
+                    var u = (((s[i] + turn) / (2.0 * Math.PI) + 0.5) * EW) % EW;
+                    if (u < 0.0) u += EW;
+                    if (i === 0) u0 = u;
+                    l += landAt(u, s[i + 1]);
+                    v += s[i + 2];
+                    g += s[i + 3];
+                }
+                var k = s.length / 4.0;
+                v /= k; l /= k; g /= k;
+                var rim = eLimb[idx] === 1;
+                var ch;
+                if (l >= 0.5) {
+                    if (v < 0.03) ch = rim ? '.' : '·';
+                    else {
+                        var lightVal = v;
+                        var pi = Math.min(E_LAND.length - 1, Math.max(0, Math.floor(lightVal * 1.15 * E_LAND.length)));
+                        ch = E_LAND[pi];
+                    }
+                } else if (v < 0.1) {
+                    ch = rim ? '.' : ' ';
+                } else if (g > 0.4) {
+                    ch = '=';
+                } else if (v > 0.5 && (g > 0.08 || crest(u0, v1))) {
+                    ch = '~';
+                } else {
+                    ch = v > 0.5 ? '-' : '.';
+                }
+                row.push(ch);
+            }
+            out.push(row.join(''));
+        }
+        return out.join('\n');
+    }
+
+    /* ── animasyon döngüleri ── */
+    var agentEl = document.getElementById('agent-art');
+    var earthEl = document.getElementById('earth-art');
+    var t0 = performance.now();
+
+    function drawAgent() {
+        if (!agentEl) return;
+        var t = reduceMotion ? 1.0 : (performance.now() - t0) / 1000;
+        agentEl.textContent = agentFrame(t);
+    }
+    function drawEarth() {
+        if (!earthEl) return;
+        var t = reduceMotion ? 1.0 : (performance.now() - t0) / 1000;
+        earthEl.textContent = earthFrame(t);
+    }
+
+    if (agentEl) { drawAgent(); if (!reduceMotion) setInterval(drawAgent, 90); }
+    if (earthEl) { drawEarth(); if (!reduceMotion) setInterval(drawEarth, 80); }
+})();
+</script>
+
+<script>
+(function () {
+    var canvas = document.getElementById('sky');
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext('2d');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var W = 0, H = 0, DPR = 1, parts = [], stars = [], shots = [];
+    var running = true, last = 0, origin = performance.now(), nextShot = 4;
+
+    var SNOW = ['❄', '✻', '✶', '✺', '⁂', '*', '·', '❅', '❆'];
+    var CODE = ['</>', '{}', '()=>', 'const', 'let', 'async', 'await', 'return',
+                '0x1F', '1010', '0b1', 'if()', '&&', '||', 'null', 'true',
+                'def', '::', '~/', '#!', 'npm', 'git', 'sudo', 'λ', '$_', 'NaN'];
+    var SNOW_RGB = [
+        [200, 244, 255], [150, 222, 255], [120, 198, 255],
+        [225, 250, 255], [255, 255, 255], [170, 210, 255]
+    ];
+
+    function rand(a, b) { return a + Math.random() * (b - a); }
+    function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
+
+    // Rastgele canlı renk — beyaz (ve beyaza çok yakın tonlar) hariç.
+    function randomColor() {
+        var h = rand(0, 360);
+        var s = rand(68, 100) / 100;
+        var l = rand(48, 66) / 100;
+        var c = (1 - Math.abs(2 * l - 1)) * s;
+        var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+        var m = l - c / 2;
+        var r = 0, g = 0, b = 0;
+        if (h < 60) { r = c; g = x; }
+        else if (h < 120) { r = x; g = c; }
+        else if (h < 180) { g = c; b = x; }
+        else if (h < 240) { g = x; b = c; }
+        else if (h < 300) { r = x; b = c; }
+        else { r = c; b = x; }
+        var rgb = [
+            Math.round((r + m) * 255),
+            Math.round((g + m) * 255),
+            Math.round((b + m) * 255)
+        ];
+        // Güvenlik: üç kanal da çok yüksekse beyazdır → yeniden üret.
+        if (rgb[0] > 235 && rgb[1] > 235 && rgb[2] > 235) return randomColor();
+        return rgb;
+    }
+
+    function makeParticle(initial) {
+        var isCode = Math.random() < 0.34;
+        var c = isCode ? randomColor() : pick(SNOW_RGB);
+        return {
+            text: isCode ? pick(CODE) : pick(SNOW),
+            code: isCode,
+            x: rand(0, W),
+            y: initial ? rand(-H, H) : rand(-60, -10),
+            size: isCode ? rand(10, 16) : rand(14, 26),
+            speed: isCode ? rand(26, 62) : rand(10, 26),
+            sway: isCode ? rand(2, 8) : rand(6, 22),
+            phase: rand(0, Math.PI * 2),
+            alpha: isCode ? rand(0.20, 0.40) : rand(0.35, 0.66),
+            rgb: c,
+            rot: isCode ? 0 : rand(0, Math.PI * 2),
+            spin: isCode ? 0 : rand(-0.25, 0.25)
+        };
+    }
+
+    function makeStars() {
+        stars = [];
+        var n = Math.min(150, Math.max(30, Math.floor(W * H / 14000)));
+        for (var i = 0; i < n; i++) {
+            stars.push({
+                x: rand(0, W), y: rand(0, H),
+                r: rand(0.6, 1.8),
+                base: rand(0.10, 0.45),
+                phase: rand(0, Math.PI * 2),
+                speed: rand(0.4, 1.6)
+            });
+        }
+    }
+
+    function resize() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        canvas.style.width = W + 'px';
+        canvas.style.height = H + 'px';
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        var count = Math.min(120, Math.max(34, Math.floor(W / 13)));
+        parts = [];
+        for (var i = 0; i < count; i++) parts.push(makeParticle(true));
+        makeStars();
+        shots = [];
+    }
+
+    function drawStars(t) {
+        for (var i = 0; i < stars.length; i++) {
+            var st = stars[i];
+            var a = st.base * (0.55 + 0.45 * Math.sin(t * st.speed + st.phase));
+            ctx.globalAlpha = a;
+            ctx.fillStyle = '#cfe9ff';
+            ctx.fillRect(st.x, st.y, st.r, st.r);
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    function drawShots(t, dt) {
+        if (t > nextShot) {
+            nextShot = t + rand(6, 14);
+            shots.push({
+                x: rand(W * 0.55, W * 1.05), y: rand(-40, H * 0.35),
+                vx: -rand(420, 700), vy: rand(160, 280),
+                len: rand(60, 140), life: 1.15
+            });
+        }
+        for (var i = shots.length - 1; i >= 0; i--) {
+            var sh = shots[i];
+            sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.life -= dt;
+            if (sh.life <= 0 || sh.y > H + 80 || sh.x < -160) { shots.splice(i, 1); continue; }
+            var mag = Math.hypot(sh.vx, sh.vy) || 1;
+            var dx = sh.vx / mag, dy = sh.vy / mag;
+            var grad = ctx.createLinearGradient(sh.x, sh.y, sh.x - dx * sh.len, sh.y - dy * sh.len);
+            grad.addColorStop(0, 'rgba(220,240,255,' + Math.max(0, sh.life * 0.9) + ')');
+            grad.addColorStop(1, 'rgba(120,180,255,0)');
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(sh.x, sh.y);
+            ctx.lineTo(sh.x - dx * sh.len, sh.y - dy * sh.len);
+            ctx.stroke();
+        }
+    }
+
+    function drawStatic() {
+        ctx.clearRect(0, 0, W, H);
+        drawStars(0);
+        for (var i = 0; i < parts.length; i++) drawP(parts[i]);
+    }
+
+    function drawP(p) {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = 'rgb(' + p.rgb[0] + ',' + p.rgb[1] + ',' + p.rgb[2] + ')';
+        ctx.font = (p.code ? p.size + 'px "SFMono-Regular","Courier New",monospace'
+                           : p.size + 'px -apple-system,"Segoe UI",sans-serif');
+        var px = p.x + Math.sin(p.y * 0.008 + p.phase) * p.sway;
+        if (p.rot) {
+            ctx.translate(px, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillText(p.text, 0, 0);
+        } else {
+            ctx.fillText(p.text, px, p.y);
+        }
+        ctx.restore();
+    }
+
+    function frame(now) {
+        if (!running) return;
+        requestAnimationFrame(frame);
+        if (now - last < 33) return;           // ~30 fps
+        var dt = Math.min(0.06, (now - last) / 1000);
+        last = now;
+        var t = (now - origin) / 1000;
+        ctx.clearRect(0, 0, W, H);
+        drawStars(t);
+        drawShots(t, dt);
+        for (var i = 0; i < parts.length; i++) {
+            var p = parts[i];
+            p.y += p.speed * dt;
+            p.rot += p.spin * dt;
+            if (p.y > H + 40) {
+                p.y = rand(-80, -10);
+                p.x = rand(0, W);
+            }
+            drawP(p);
+        }
+    }
+
+    /* ── Glitch logo + hatalı giriş animasyonu ── */
+    var logo = document.querySelector('.ascii-logo');
+    if (logo && !reduce) {
+        setInterval(function () {
+            if (Math.random() < 0.85) {
+                logo.classList.add('glitch');
+                setTimeout(function () { logo.classList.remove('glitch'); }, 480);
+            }
+        }, 12000);
+    }
+    var loginErr = document.querySelector('.login-error');
+    if (loginErr) {
+        var loginCard = document.querySelector('.login-card');
+        var flash = document.getElementById('flash');
+        if (loginCard) loginCard.classList.add('shake');
+        if (flash) {
+            flash.classList.add('on');
+            setTimeout(function () { flash.classList.remove('on'); }, 650);
+        }
+    }
+
+    resize();
+    window.addEventListener('resize', function () {
+        resize();
+        if (reduce) drawStatic();
+    });
+    document.addEventListener('visibilitychange', function () {
+        running = !document.hidden;
+        if (running && !reduce) {
+            last = performance.now();
+            requestAnimationFrame(frame);
+        }
+    });
+
+    if (reduce) {
+        drawStatic();
+    } else {
+        requestAnimationFrame(function (t) { last = t; frame(t); });
+    }
+})();
+</script>
+</body>
+</html>

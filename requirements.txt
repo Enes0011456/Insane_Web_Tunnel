@@ -1,0 +1,30 @@
+# ─────────────────────────────────────────────────────────────
+# Bu proje için Python bağımlılıkları
+# Kurulum:  python3 -m venv .venv
+#           source .venv/bin/activate      (Windows: .venv\Scripts\activate)
+#           pip install -r requirements.txt
+# ─────────────────────────────────────────────────────────────
+
+# Çekirdek — ana dosya sunucusu (server.py) + DB araçları
+# SMTP alıcı (mail modu) ve otomatik kurulum kontrolü için
+aiosmtpd>=1.4.6
+
+# yetkililer.db içindeki okunabilir şifre kopyalarını (Fernet) çözmek için
+cryptography>=42.0.0
+
+# mail_server.py içindeki Tor/SOCKS5 proxy desteği için
+PySocks>=1.7.1
+
+# ── Opsiyonel: FastAPI yönetim API'si (api_server.py) ──
+fastapi>=0.110.0
+uvicorn>=0.29.0
+
+# Not: tkinter (db_ayarla.py GUI) pip ile kurulmaz, sistem paketidir:
+#   Debian/Ubuntu : sudo apt install python3-tk
+#   Fedora        : sudo dnf install python3-tkinter
+#   Arch          : sudo pacman -S tk
+#   macOS         : Homebrew Python ile genelde gelir; gelmezse:
+#                   brew install python-tk
+#
+# Not: curses (db_ayarla_tui.py TUI) Linux/macOS'ta standarttır.
+# Windows'ta TUI için WSL önerilir.

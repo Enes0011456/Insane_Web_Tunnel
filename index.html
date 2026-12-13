@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Güvenli Dosya Yükleme Paneli</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #171421;
+            color: #f8f8f2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background-color: #211c2e;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+            text-align: center;
+            max-width: 420px;
+            width: 100%;
+            border: 1px solid #382d56;
+        }
+        h1 {
+            color: #bd93f9;
+            margin-bottom: 15px;
+            font-size: 22px;
+        }
+        p {
+            color: #a599bd;
+            font-size: 13px;
+            margin-bottom: 25px;
+        }
+        .file-upload-box {
+            border: 2px dashed #44376b;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            background: #1a1724;
+        }
+        input[type="file"] {
+            color: #a599bd;
+            width: 100%;
+            font-size: 13px;
+        }
+        button {
+            background-color: #ff79c6;
+            color: #171421;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background-color: #ff92d0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Dosya Yükleme Paneli</h1>
+        <p>Geçici sunucuya aktarmak istediğiniz dosyayı seçin.</p>
+        
+        <!-- POST metodunu destekleyen özel server.py ile uyumlu form -->
+        <form action="/" method="POST" enctype="multipart/form-data">
+            <div class="file-upload-box">
+                <input type="file" name="dosya" required>
+            </div>
+            <button type="submit">Sunucuya Yükle</button>
+        </form>
+    </div>
+
+</body>
+</html>

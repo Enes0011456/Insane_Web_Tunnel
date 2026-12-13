@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drop</title>
+    <style>
+        :root {
+            --bg: #030706; --card: #0B1315; --border: #1D2E31; --border2: #142124;
+            --text: #E6E4DD; --text2: #788C84; --text3: #4E6259;
+            --blue: #58A6FF; --green: #38B2AC; --red: #E06C75; --accent: #1F6FEB; --hover: #111E20;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Courier New', monospace; background: var(--bg); color: var(--text); min-height: 100vh; }
+        .layout { max-width: 600px; margin: 0 auto; padding: 40px 16px; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 4px; margin-bottom: 12px; overflow: hidden; }
+        .card-header { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: 2px; }
+        .card-body { padding: 16px; }
+
+        .drop-zone { border: 1px dashed var(--border); padding: 40px 20px; text-align: center; cursor: pointer; transition: all 0.2s; }
+        .drop-zone:hover { border-color: var(--text2); }
+        .drop-zone.dragover { border-color: var(--text); }
+        .drop-text { color: var(--text2); font-size: 13px; }
+
+        .input { width: 100%; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); color: var(--text); font-family: inherit; font-size: 12px; margin-bottom: 8px; }
+        .textarea { width: 100%; min-height: 150px; padding: 10px; background: var(--bg); border: 1px solid var(--border); color: var(--text); font-family: inherit; font-size: 12px; resize: vertical; margin-bottom: 8px; }
+        input[type="file"] { width: 100%; padding: 8px; background: var(--bg); border: 1px solid var(--border); color: var(--text2); font-size: 12px; margin-bottom: 8px; }
+
+        .btn { padding: 8px 16px; border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer; font-family: inherit; font-size: 12px; transition: all 0.15s; }
+        .btn:hover { background: var(--border); }
+        .btn-send { width: 100%; text-align: center; }
+
+        table { width: 100%; border-collapse: collapse; }
+        td, th { padding: 6px 10px; border-bottom: 1px solid var(--border2); font-size: 12px; text-align: left; }
+        th { color: var(--text2); font-weight: normal; text-transform: uppercase; letter-spacing: 1px; font-size: 10px; }
+        a { color: var(--text); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        .meta { color: var(--text3); }
+
+        .progress-wrap { display: none; margin: 8px 0; }
+        .progress-bar { width: 100%; height: 2px; background: var(--border); }
+        .progress-fill { height: 100%; background: var(--text2); width: 0%; transition: width 0.2s; }
+        .progress-text { font-size: 10px; color: var(--text3); margin-top: 4px; text-align: center; }
+
+        .chat-messages { max-height: 200px; overflow-y: auto; padding: 10px 16px; }
+        .chat-msg { margin-bottom: 8px; font-size: 12px; }
+        .chat-nick { color: var(--text2); }
+        .chat-time { color: var(--text3); font-size: 10px; margin-left: 6px; }
+        .chat-text { margin-top: 2px; }
+        .chat-form { display: flex; gap: 6px; padding: 10px 16px; border-top: 1px solid var(--border); }
+        .chat-form input { flex: 1; }
+        .chat-empty { color: var(--text3); font-size: 11px; text-align: center; padding: 20px 0; }
+        .toast { position: fixed; top: 10px; right: 10px; background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 8px 16px; font-size: 12px; font-family: inherit; z-index: 9999; display: none; }
+        .status { text-align: center; color: var(--text3); font-size: 10px; padding: 12px; letter-spacing: 1px; }
+    </style>
+</head>
+<body>
+    <div class="layout">
+        <div class="card">
+            <div class="card-header">drop</div>
+            <div class="card-body">
+                <div id="drop-zone" class="drop-zone">
+                    <div class="drop-text">drop files here</div>
+                </div>
+                <input type="file" id="file-input" multiple>
+                <div class="progress-wrap" id="progress-wrap">
+                    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+                    <div class="progress-text" id="progress-text"></div>
+                </div>
+                <button class="btn btn-send" onclick="handleUpload()">upload</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">paste</div>
+            <div class="card-body">
+                <input class="input" type="text" id="code_filename" placeholder="filename.py">
+                <textarea id="code_content" class="textarea" placeholder="paste code here..."></textarea>
+                <button class="btn btn-send" onclick="submitCode()">save</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">files</div>
+            <div class="card-body" style="padding:0;">
+                <table id="file-table">
+                    <thead><tr><th>name</th><th>size</th><th>date</th></tr></thead>
+                    <tbody id="file-body"><tr><td colspan="3" class="meta" style="text-align:center;padding:16px;">empty</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">pull</div>
+            <div class="card-body">
+                <input class="input" type="text" id="pull-url" placeholder="https://example.com/file.sh">
+                <input class="input" type="text" id="pull-name" placeholder="save as... (optional)">
+                <button class="btn btn-send" onclick="pullFile()">fetch</button>
+                <div id="pull-status" style="font-size:11px;color:var(--text3);margin-top:6px;"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">msg</div>
+            <div class="chat-messages" id="chat-messages">
+                <div class="chat-empty">no messages</div>
+            </div>
+            <form class="chat-form" onsubmit="return sendAnonChat()">
+                <input class="input" type="text" id="chat-input" placeholder="message..." required maxlength="500" autocomplete="off" style="margin:0;">
+                <button type="submit" class="btn">send</button>
+            </form>
+        </div>
+
+        <div class="status">
+            anonymous session ·
+            <a href="/mail" style="color:var(--text2);text-decoration:none;">mail</a>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.style.display = 'block';
+        setTimeout(() => t.style.display = 'none', 2000);
+    }
+
+    function loadFiles() {
+        fetch('/api/files').then(r => r.json()).then(data => {
+            const tbody = document.getElementById('file-body');
+            if (!data.files.length) {
+                tbody.innerHTML = '<tr><td colspan="3" class="meta" style="text-align:center;padding:16px;">empty</td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.files.map(f =>
+                '<tr><td><a href="/' + encodeURIComponent(f.name) + '" download>' + esc(f.name) + '</a></td><td class="meta">' + esc(f.size_str) + '</td><td class="meta">' + esc(f.mtime_str) + '</td></tr>'
+            ).join('');
+        });
+    }
+
+    function handleUpload() {
+        const input = document.getElementById('file-input');
+        if (!input.files.length) return;
+        const fd = new FormData();
+        fd.append('mode', 'file');
+        Array.from(input.files).forEach(f => {
+            fd.append('dosya', f);
+            fd.append('rename_' + f.name, f.name);
+        });
+        const pw = document.getElementById('progress-wrap');
+        const pf = document.getElementById('progress-fill');
+        const pt = document.getElementById('progress-text');
+        pw.style.display = 'block';
+        const xhr = new XMLHttpRequest();
+        xhr.upload.onprogress = function(e) {
+            if (e.lengthComputable) {
+                const pct = Math.round(e.loaded / e.total * 100);
+                pf.style.width = pct + '%';
+                pt.textContent = pct + '%';
+            }
+        };
+        xhr.onload = function() {
+            pw.style.display = 'none'; pf.style.width = '0%';
+            if (xhr.status === 200) { showToast('done'); input.value = ''; loadFiles(); }
+            else showToast('error');
+        };
+        xhr.open('POST', '/api/upload');
+        xhr.send(fd);
+    }
+
+    function submitCode() {
+        const fn = document.getElementById('code_filename').value.trim();
+        const content = document.getElementById('code_content').value;
+        if (!fn) return;
+        const fd = new FormData();
+        fd.append('mode', 'code'); fd.append('code_filename', fn); fd.append('code_content', content);
+        fetch('/api/upload', { method: 'POST', body: fd }).then(() => {
+            showToast('saved');
+            document.getElementById('code_filename').value = '';
+            document.getElementById('code_content').value = '';
+            loadFiles();
+        });
+    }
+
+    // Anon chat - random ID
+    let anonId = localStorage.getItem('anon_id');
+    if (!anonId) {
+        anonId = 'anon-' + Math.random().toString(36).substr(2, 6);
+        localStorage.setItem('anon_id', anonId);
+    }
+
+    function sendAnonChat() {
+        const input = document.getElementById('chat-input');
+        const msg = input.value.trim();
+        if (!msg) return false;
+        fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: msg, nick: anonId, color: '#555' }) })
+        .then(r => r.json()).then(data => { if (data.ok) { input.value = ''; loadChat(); } });
+        return false;
+    }
+
+    function loadChat() {
+        fetch('/api/chat').then(r => r.json()).then(data => {
+            const box = document.getElementById('chat-messages');
+            if (data.messages && data.messages.length) {
+                box.innerHTML = data.messages.map(m =>
+                    '<div class="chat-msg"><span class="chat-nick">' + esc(m.nick) + '</span><span class="chat-time">' + esc(m.time) + '</span><div class="chat-text">' + esc(m.text) + '</div></div>'
+                ).join('');
+                box.scrollTop = box.scrollHeight;
+            }
+        }).catch(() => {});
+    }
+
+    // Drag & drop
+    const dz = document.getElementById('drop-zone');
+    ['dragenter','dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dragover'); }));
+    ['dragleave','drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dragover'); }));
+    dz.addEventListener('drop', e => {
+        if (e.dataTransfer.files.length) { document.getElementById('file-input').files = e.dataTransfer.files; handleUpload(); }
+    });
+    dz.addEventListener('click', () => document.getElementById('file-input').click());
+
+    function pullFile() {
+        const url = document.getElementById('pull-url').value.trim();
+        if (!url) return;
+        const name = document.getElementById('pull-name').value.trim() || undefined;
+        const status = document.getElementById('pull-status');
+        status.textContent = 'fetching...';
+        fetch('/api/pull', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url, name })
+        }).then(r => r.json()).then(data => {
+            if (data.ok) {
+                status.textContent = '✓ ' + data.file + ' (' + data.size + ')';
+                document.getElementById('pull-url').value = '';
+                document.getElementById('pull-name').value = '';
+                loadFiles();
+            } else {
+                status.textContent = '✗ ' + (data.error || 'failed');
+            }
+        }).catch(() => { status.textContent = '✗ network error'; });
+    }
+
+    loadFiles();
+    loadChat();
+    setInterval(loadChat, 3000);
+    setInterval(loadFiles, 10000);
+    </script>
+</body>
+</html>

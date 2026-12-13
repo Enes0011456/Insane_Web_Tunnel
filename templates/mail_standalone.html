@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Temp Mail</title>
+    <style>
+        :root {
+            --bg: #0a0a0a; --card: #111; --border: #1e1e1e;
+            --text: #c9d1d9; --text2: #8b949e; --text3: #484f58;
+            --blue: #58a6ff; --green: #3fb950; --red: #f85149; --yellow: #d29922;
+            --hover: #161b22;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace; background: var(--bg); color: var(--text); min-height: 100vh; }
+        .layout { max-width: 700px; margin: 0 auto; padding: 16px; }
+
+        .header { text-align: center; padding: 16px 0 8px; }
+        .header h1 { font-size: 20px; }
+        .header .sub { color: var(--text3); font-size: 11px; margin-top: 4px; }
+
+        .status-strip { display: flex; gap: 12px; justify-content: center; padding: 8px; font-size: 11px; flex-wrap: wrap; }
+        .status-strip .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+        .status-strip .on { background: var(--green); }
+        .status-strip .off { background: var(--red); }
+
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; overflow: hidden; }
+        .card-header { padding: 8px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .card-header h2 { font-size: 12px; color: var(--text2); font-weight: 600; }
+        .card-body { padding: 14px; }
+
+        .tabs { display: flex; border-bottom: 1px solid var(--border); overflow-x: auto; }
+        .tab { padding: 8px 16px; font-size: 12px; color: var(--text2); cursor: pointer; border: none; background: none; font-family: inherit; border-bottom: 2px solid transparent; white-space: nowrap; }
+        .tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+        .tab:hover { color: var(--text); }
+        .tab .badge { background: var(--red); color: #fff; font-size: 9px; padding: 1px 5px; border-radius: 8px; margin-left: 4px; }
+
+        .input { width: 100%; padding: 7px 10px; background: var(--bg); border: 1px solid var(--border); color: var(--text); font-family: inherit; font-size: 12px; border-radius: 4px; margin-bottom: 6px; }
+        .input:focus { border-color: var(--blue); outline: none; }
+        textarea.input { min-height: 100px; resize: vertical; }
+
+        .btn { padding: 7px 14px; border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer; font-family: inherit; font-size: 11px; border-radius: 4px; transition: background 0.15s; }
+        .btn:hover { background: var(--border); }
+        .btn-blue { background: #1f3a5f; border-color: #264d78; color: var(--blue); }
+        .btn-red { background: #3d1418; border-color: #5c1d24; color: var(--red); }
+        .btn-sm { padding: 4px 8px; font-size: 10px; }
+        .btn-green { background: #1a3a1a; border-color: #2a5a2a; color: var(--green); }
+
+        .mail-item { padding: 10px 14px; border-bottom: 1px solid #181818; cursor: pointer; transition: background 0.1s; display: flex; align-items: flex-start; gap: 10px; }
+        .mail-item:hover { background: var(--hover); }
+        .mail-item.unread { border-left: 3px solid var(--blue); }
+        .mail-item .mail-icon { font-size: 18px; margin-top: 2px; flex-shrink: 0; }
+        .mail-item .mail-content { flex: 1; min-width: 0; }
+        .mail-from { font-size: 12px; font-weight: 600; }
+        .mail-subject { font-size: 12px; color: var(--text2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .mail-preview { font-size: 11px; color: var(--text3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .mail-meta { font-size: 10px; color: var(--text3); margin-top: 3px; display: flex; gap: 8px; align-items: center; }
+        .mail-meta a { color: var(--red); text-decoration: none; }
+        .mail-meta a:hover { text-decoration: underline; }
+
+        /* Mail okuma görünümü — gelişmiş */
+        .mail-view { padding: 0; }
+        .mail-view-header { padding: 16px; border-bottom: 1px solid var(--border); }
+        .mail-view-header h3 { font-size: 16px; margin-bottom: 10px; line-height: 1.4; word-break: break-word; }
+        .mail-view-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+        .mail-view-field { font-size: 11px; color: var(--text2); }
+        .mail-view-field span { color: var(--text); }
+        .mail-view-body-wrap { padding: 16px; max-height: 60vh; overflow-y: auto; }
+        .mail-view-body { font-size: 13px; white-space: pre-wrap; word-break: break-word; padding: 16px; background: var(--bg); border-radius: 6px; border: 1px solid var(--border); line-height: 1.7; }
+        .mail-view-actions { padding: 10px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; flex-wrap: wrap; }
+
+        /* Fullscreen mail okuma */
+        .fullscreen-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--bg); z-index: 100; overflow-y: auto; }
+        .fullscreen-overlay.active { display: block; }
+        .fullscreen-toolbar { position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--border); padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; z-index: 101; }
+        .fullscreen-body { max-width: 700px; margin: 0 auto; padding: 20px 16px; }
+
+        /* Arama */
+        .search-bar { padding: 8px 14px; border-bottom: 1px solid var(--border); }
+        .search-bar input { width: 100%; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); color: var(--text); font-family: inherit; font-size: 12px; border-radius: 4px; }
+        .search-bar input:focus { border-color: var(--blue); outline: none; }
+        .search-bar input::placeholder { color: var(--text3); }
+
+        .empty { text-align: center; color: var(--text3); padding: 30px; font-size: 12px; }
+        .toast { position: fixed; top: 10px; right: 10px; background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 10px 18px; font-size: 12px; font-family: inherit; z-index: 9999; display: none; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+
+        .relay-bar { background: #1a1a0a; border: 1px solid #333300; border-radius: 4px; padding: 10px 14px; margin-bottom: 10px; font-size: 11px; }
+        .relay-bar .title { color: var(--yellow); font-weight: 600; margin-bottom: 6px; }
+
+        .panel { display: none; }
+        .panel.active { display: block; }
+
+        /* Adres kutuları */
+        .addr-box { cursor: pointer; padding: 5px 12px; margin: 3px 0; background: #0d1117; border: 1px solid var(--border); border-radius: 6px; font-family: monospace; font-size: 14px; color: var(--text2); display: flex; align-items: center; justify-content: space-between; gap: 8px; transition: all 0.15s; }
+        .addr-box:hover { background: var(--hover); }
+        .addr-box.active { background: #0d2137; border-color: var(--blue); color: var(--blue); }
+
+        /* Karakter sayacı */
+        .char-count { font-size: 10px; color: var(--text3); text-align: right; margin-top: -4px; margin-bottom: 4px; }
+
+        /* Bildirim animasyonu */
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .pulse { animation: pulse 1.5s ease-in-out infinite; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+    </style>
+</head>
+<body>
+<div class="layout">
+    <div class="header">
+        <h1>📧 Temp Mail</h1>
+        <div id="addresses-box" style="margin:8px auto;max-width:fit-content;"></div>
+        <div id="new-addr-box" style="display:none;margin:6px auto;max-width:fit-content;">
+            <select class="input" id="domain-select" style="width:auto;display:inline-block;margin:0;"></select>
+            <button class="btn btn-blue btn-sm" onclick="newAddr()">+ Yeni Adres</button>
+        </div>
+        <div class="sub">Anonim · Geçici · RAM-only · Ctrl+C = imha</div>
+    </div>
+
+    <div class="status-strip" id="status-strip"></div>
+
+    <!-- Gmail Relay -->
+    <div class="relay-bar" id="relay-bar" style="display:none;">
+        <div class="title">📡 Yedek Relay (temp mail SMTP çalışmazsa)</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <input class="input" type="email" id="relay-user" placeholder="gmail@gmail.com" style="flex:1;min-width:150px;margin:0;">
+            <input class="input" type="password" id="relay-pass" placeholder="uygulama şifresi" style="flex:1;min-width:150px;margin:0;">
+            <button class="btn btn-green btn-sm" onclick="setRelay()">Bağla</button>
+        </div>
+        <div id="relay-status" style="font-size:10px;color:var(--text3);margin-top:4px;"></div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="card">
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('inbox')">📥 Gelen <span class="badge" id="inbox-badge" style="display:none;">0</span></button>
+            <button class="tab" onclick="switchTab('outbox')">📤 Giden</button>
+            <button class="tab" onclick="switchTab('compose')">✉ Yaz</button>
+            <button class="tab" onclick="switchTab('send-real')" style="color:var(--green);">🚀 Anonim Gönder</button>
+        </div>
+
+        <!-- Gelen kutusu -->
+        <div id="inbox-panel" class="panel active">
+            <div class="search-bar">
+                <input type="text" id="inbox-search" placeholder="🔍 Mail ara (kimden, konu, içerik...)" oninput="filterInbox()">
+            </div>
+            <div id="inbox-list"><div class="empty">Gelen kutusu boş</div></div>
+        </div>
+
+        <!-- Giden kutusu -->
+        <div id="outbox-panel" class="panel">
+            <div id="outbox-list"><div class="empty">Henüz mail gönderilmedi</div></div>
+        </div>
+
+        <!-- Yaz (temp adrese gönder) -->
+        <div id="compose-panel" class="panel">
+            <div class="card-body">
+                <input class="input" type="text" id="mail-from" placeholder="Kimden (ör: anonim@herhangi.com, stealth@gizli.net)">
+                <input class="input" type="email" id="mail-to" placeholder="Kime (ör: birisi@gmail.com)">
+                <input class="input" type="text" id="mail-subject" placeholder="Konu">
+                <textarea class="input" id="mail-body" placeholder="Mesaj..." oninput="updateCharCount('mail-body','compose-chars')"></textarea>
+                <div class="char-count" id="compose-chars">0 karakter</div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <button class="btn btn-blue" onclick="sendMail()">📤 Gönder</button>
+                    <button class="btn btn-red btn-sm" onclick="destroyAll()">💣 Tümünü İmha</button>
+                </div>
+                <div id="send-status" style="font-size:11px;margin-top:6px;color:var(--text3);"></div>
+            </div>
+        </div>
+
+        <!-- Gerçek anonim gönder -->
+        <div id="send-real-panel" class="panel">
+            <div class="card-body">
+                <div style="font-size:11px;color:var(--green);margin-bottom:10px;line-height:1.6;">
+                    🚀 <b>Gerçek mail gönder</b> — karşı tarafın inbox'ına düşer<br>
+                    <span style="color:var(--text3);">Sırayla denenir: temp hesap SMTP → mail.tm API → GuerrillaMail → Tor MX → Gmail relay → Direct MX<br>
+                    VPS gereksiz — temp hesabın kendi SMTP'si ile port 587/465 üzerinden gönderir.<br>
+                    Kimden adresi: temp hesap adresi kullanılır (gerçek teslimat için).</span>
+                </div>
+                <input class="input" type="text" id="real-from" placeholder="Kimden (ör: anonim@herhangi.com, ceo@bilinmez.net)">
+                <input class="input" type="email" id="real-to" placeholder="Kime (ör: birisi@gmail.com)">
+                <input class="input" type="text" id="real-subject" placeholder="Konu">
+                <textarea class="input" id="real-body" placeholder="Mesaj..." oninput="updateCharCount('real-body','real-chars')"></textarea>
+                <div class="char-count" id="real-chars">0 karakter</div>
+                <button class="btn btn-green" onclick="sendReal()">🚀 Anonim Gönder</button>
+                <div id="real-send-status" style="font-size:11px;margin-top:8px;color:var(--text3);"></div>
+            </div>
+        </div>
+
+        <!-- Mail okuma paneli -->
+        <div id="view-panel" class="panel">
+            <div class="mail-view" id="mail-view-content"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Fullscreen mail okuyucu -->
+<div class="fullscreen-overlay" id="fullscreen-overlay">
+    <div class="fullscreen-toolbar">
+        <button class="btn btn-sm" onclick="closeFullscreen()">✕ Kapat</button>
+        <div style="display:flex;gap:6px;">
+            <button class="btn btn-sm btn-blue" id="fs-reply-btn" onclick="replyToMail()">↩ Yanıtla</button>
+            <button class="btn btn-sm btn-red" id="fs-delete-btn">🗑 Sil</button>
+        </div>
+    </div>
+    <div class="fullscreen-body" id="fullscreen-content"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let currentTab = 'inbox';
+let allInboxMails = [];
+let currentViewMail = null;
+let notifSound = null;
+let lastInboxCount = 0;
+
+// Bildirim sesi (base64 minimal beep)
+try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    notifSound = () => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.frequency.value = 800; g.gain.value = 0.1;
+        o.start(); o.stop(ctx.currentTime + 0.1);
+    };
+} catch(e) {}
+
+function showToast(msg, duration) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.style.display = 'block';
+    setTimeout(() => t.style.display = 'none', duration || 2500);
+}
+
+function updateCharCount(textareaId, countId) {
+    const len = document.getElementById(textareaId).value.length;
+    document.getElementById(countId).textContent = len + ' karakter';
+}
+
+function switchTab(name) {
+    currentTab = name;
+    document.querySelectorAll('.tab').forEach((t, i) => {
+        t.classList.toggle('active', ['inbox','outbox','compose','send-real'][i] === name);
+    });
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    const el = document.getElementById(name + '-panel');
+    if (el) el.classList.add('active');
+}
+
+function loadStatus() {
+    fetch('/api/mail/status').then(r => r.json()).then(d => {
+        const box = document.getElementById('addresses-box');
+        const addrs = d.temp_addresses || [];
+        const active = d.temp_active || '';
+        if (addrs.length) {
+            box.innerHTML = addrs.map(a =>
+                `<div class="addr-box ${a===active?'active':''}" onclick="copyAddr('${esc(a)}')" title="Tıkla → Kopyala">` +
+                `<span>${esc(a)}</span>` +
+                (a===active ? '<span style="font-size:9px;color:var(--green);">● aktif</span>' : `<span class="btn btn-sm" style="font-size:9px;padding:2px 6px;" onclick="event.stopPropagation();switchAddr('${esc(a)}')">seç</span>`) +
+                `</div>`
+            ).join('');
+        } else {
+            box.innerHTML = '<div style="color:var(--text3);font-size:12px;" class="pulse">Temp adres oluşturuluyor...</div>';
+        }
+        const doms = d.temp_domains || [];
+        const selBox = document.getElementById('new-addr-box');
+        if (doms.length) {
+            selBox.style.display = 'block';
+            const sel = document.getElementById('domain-select');
+            const cur = sel.value;
+            sel.innerHTML = doms.map(dm => `<option value="${esc(dm)}" ${dm===cur?'selected':''}>${esc(dm)}</option>`).join('');
+        }
+
+        const strip = document.getElementById('status-strip');
+        const relayC = d.relay_configured ? 'on' : 'off';
+        const torC = d.tor ? 'on' : 'off';
+        const tmC = addrs.length ? 'on' : 'off';
+        strip.innerHTML =
+            `<span><span class="dot ${tmC}"></span>${addrs.length} adres</span>` +
+            `<span><span class="dot on"></span>SMTP :${d.smtp_port}</span>` +
+            `<span><span class="dot ${torC}"></span>${d.tor?'✓':'✗'} Tor</span>` +
+            `<span><span class="dot ${relayC}"></span>${d.relay_configured?'✓':'✗'} relay</span>` +
+            `<span>📨 ${d.inbox_count}</span>` +
+            `<span>📤 ${d.outbox_count}</span>` +
+            (d.tunnel ? `<span><span class="dot on"></span>tünel</span>` : '');
+
+        if (d.relay_configured || addrs.length) {
+            document.getElementById('relay-bar').style.display = 'none';
+        } else {
+            document.getElementById('relay-bar').style.display = 'block';
+        }
+    }).catch(() => {});
+}
+
+function copyAddr(addr) {
+    navigator.clipboard.writeText(addr).then(() => showToast('📋 ' + addr + ' kopyalandı!'));
+}
+
+function switchAddr(addr) {
+    fetch('/api/mail/switch', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({address:addr})})
+    .then(r => r.json()).then(d => { if(d.ok) { loadStatus(); showToast('✓ Aktif: ' + addr); }});
+}
+
+function newAddr() {
+    const domain = document.getElementById('domain-select').value;
+    if (!domain) return;
+    fetch('/api/mail/new-address', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({domain})})
+    .then(r => r.json()).then(d => {
+        if (d.ok) { loadStatus(); showToast('✓ Yeni adres: ' + d.address); }
+        else { showToast('✗ ' + (d.error||'Hata')); }
+    });
+}
+
+function loadInbox() {
+    fetch('/api/mail/inbox').then(r => r.json()).then(d => {
+        const el = document.getElementById('inbox-list');
+        const badge = document.getElementById('inbox-badge');
+        allInboxMails = d.mails || [];
+
+        // Yeni mail bildirimi
+        if (allInboxMails.length > lastInboxCount && lastInboxCount > 0) {
+            const newest = allInboxMails[0];
+            if (newest && !newest.read) {
+                showToast('📬 Yeni mail: ' + (newest.subject || '(konu yok)'), 4000);
+                if (notifSound) try { notifSound(); } catch(e) {}
+                if (document.hidden && Notification.permission === 'granted') {
+                    new Notification('📧 Yeni Mail', { body: newest.from + ': ' + newest.subject });
+                }
+            }
+        }
+        lastInboxCount = allInboxMails.length;
+
+        renderInbox(allInboxMails);
+
+        const unread = allInboxMails.filter(m => !m.read).length;
+        badge.textContent = unread; badge.style.display = unread ? '' : 'none';
+        document.title = unread ? `(${unread}) Temp Mail` : 'Temp Mail';
+    }).catch(() => {});
+}
+
+function renderInbox(mails) {
+    const el = document.getElementById('inbox-list');
+    const search = (document.getElementById('inbox-search').value || '').toLowerCase();
+
+    if (search) {
+        mails = mails.filter(m =>
+            (m.from||'').toLowerCase().includes(search) ||
+            (m.subject||'').toLowerCase().includes(search) ||
+            (m.to||'').toLowerCase().includes(search)
+        );
+    }
+
+    if (!mails.length) {
+        el.innerHTML = `<div class="empty">${search ? 'Aramayla eşleşen mail yok' : 'Gelen kutusu boş — üstteki adreslere mail gönderin'}</div>`;
+        return;
+    }
+    el.innerHTML = mails.map(m =>
+        `<div class="mail-item ${m.read ? '' : 'unread'}" onclick="readMail('${m.id}')">
+            <div class="mail-icon">${m.read ? '📭' : '📬'}</div>
+            <div class="mail-content">
+                <div class="mail-from">${esc(m.from)}</div>
+                <div class="mail-subject">${esc(m.subject)}</div>
+                <div class="mail-meta">
+                    <span>🕐 ${m.time}</span>
+                    <span>⏱ ${m.ttl_min}dk</span>
+                    <span>→ ${esc(m.to)}</span>
+                    <a href="#" onclick="event.stopPropagation();deleteMail('${m.id}')">sil</a>
+                </div>
+            </div>
+        </div>`
+    ).join('');
+}
+
+function filterInbox() {
+    renderInbox(allInboxMails);
+}
+
+function loadOutbox() {
+    fetch('/api/mail/outbox').then(r => r.json()).then(d => {
+        const el = document.getElementById('outbox-list');
+        if (!d.mails || !d.mails.length) {
+            el.innerHTML = '<div class="empty">Henüz mail gönderilmedi</div>';
+            return;
+        }
+        el.innerHTML = d.mails.map(m => {
+            const isOk = (m.status||'').includes('sent');
+            return `<div class="mail-item">
+                <div class="mail-icon">${isOk ? '✅' : '❌'}</div>
+                <div class="mail-content">
+                    <div class="mail-from">${esc(m.from)} → ${esc(m.to)}</div>
+                    <div class="mail-subject">${esc(m.subject)}</div>
+                    <div class="mail-meta">
+                        <span>🕐 ${m.time}</span>
+                        <span style="color:${isOk?'var(--green)':'var(--red)'}">${esc(m.status)}</span>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    }).catch(() => {});
+}
+
+function readMail(id) {
+    fetch('/api/mail/read/' + id).then(r => r.json()).then(m => {
+        if (m.error) return;
+        currentViewMail = m;
+
+        const viewHTML = `
+            <div class="mail-view-header">
+                <h3>${esc(m.subject)}</h3>
+                <div class="mail-view-meta">
+                    <div class="mail-view-field">Kimden: <span>${esc(m.from)}</span></div>
+                    <div class="mail-view-field">Kime: <span>${esc(m.to)}</span></div>
+                    <div class="mail-view-field">Zaman: <span>${m.time}</span></div>
+                </div>
+            </div>
+            <div class="mail-view-body-wrap">
+                <div class="mail-view-body">${esc(m.body)}</div>
+            </div>
+            <div class="mail-view-actions">
+                <button class="btn btn-sm btn-blue" onclick="replyToMail()">↩ Yanıtla</button>
+                <button class="btn btn-sm" onclick="openFullscreen()">⛶ Tam Ekran</button>
+                <button class="btn btn-sm" onclick="copyMailBody()">📋 Kopyala</button>
+                <button class="btn btn-sm btn-red" onclick="deleteMail('${m.id}');switchTab('inbox')">🗑 Sil</button>
+                <button class="btn btn-sm" onclick="switchTab('inbox')">← Geri</button>
+            </div>`;
+
+        document.getElementById('mail-view-content').innerHTML = viewHTML;
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.getElementById('view-panel').classList.add('active');
+        loadInbox();
+    });
+}
+
+function replyToMail() {
+    if (!currentViewMail) return;
+    closeFullscreen();
+    switchTab('send-real');
+    document.getElementById('real-to').value = currentViewMail.from || '';
+    document.getElementById('real-subject').value = 'Re: ' + (currentViewMail.subject || '');
+    const quote = '\n\n--- Önceki mesaj ---\n' + (currentViewMail.body || '');
+    document.getElementById('real-body').value = quote;
+    document.getElementById('real-body').focus();
+    document.getElementById('real-body').setSelectionRange(0, 0);
+}
+
+function copyMailBody() {
+    if (!currentViewMail) return;
+    const text = `Kimden: ${currentViewMail.from}\nKime: ${currentViewMail.to}\nKonu: ${currentViewMail.subject}\n\n${currentViewMail.body}`;
+    navigator.clipboard.writeText(text).then(() => showToast('📋 Mail kopyalandı!'));
+}
+
+function openFullscreen() {
+    if (!currentViewMail) return;
+    const m = currentViewMail;
+    document.getElementById('fullscreen-content').innerHTML = `
+        <h2 style="font-size:18px;margin-bottom:16px;line-height:1.4;">${esc(m.subject)}</h2>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:4px;">Kimden: <span style="color:var(--text)">${esc(m.from)}</span></div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:4px;">Kime: <span style="color:var(--text)">${esc(m.to)}</span></div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:16px;">Zaman: <span style="color:var(--text)">${m.time}</span></div>
+        <div style="font-size:14px;white-space:pre-wrap;word-break:break-word;line-height:1.8;padding:20px;background:var(--card);border:1px solid var(--border);border-radius:8px;">${esc(m.body)}</div>`;
+    document.getElementById('fs-delete-btn').onclick = () => { deleteMail(m.id); closeFullscreen(); switchTab('inbox'); };
+    document.getElementById('fullscreen-overlay').classList.add('active');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeFullscreen() {
+    document.getElementById('fullscreen-overlay').classList.remove('active');
+    document.body.style.overflow = '';
+}
+
+function deleteMail(id) {
+    fetch('/api/mail/delete', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({id})
+    }).then(() => { loadInbox(); loadOutbox(); showToast('🗑 Silindi'); });
+}
+
+function destroyAll() {
+    if (!confirm('Tüm mailler silinecek — emin misin?')) return;
+    fetch('/api/mail/destroy-all', {method:'POST'}).then(() => {
+        loadInbox(); loadOutbox(); showToast('💣 Tümü imha edildi');
+    });
+}
+
+function sendMail() {
+    const from_ = document.getElementById('mail-from').value.trim();
+    const to = document.getElementById('mail-to').value.trim();
+    const subject = document.getElementById('mail-subject').value.trim();
+    const body = document.getElementById('mail-body').value.trim();
+    const status = document.getElementById('send-status');
+
+    if (!from_ || !to || !body) { status.textContent = '⚠ Kimden, kime ve mesaj gerekli!'; return; }
+
+    status.innerHTML = '<span style="color:var(--yellow)" class="pulse">⏳ Gönderiliyor...</span>';
+    fetch('/api/mail/send', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({from: from_, to, subject, body})
+    }).then(r => r.json()).then(d => {
+        if (d.ok) {
+            status.innerHTML = '<span style="color:var(--green)">✓ ' + esc(d.message) + '</span>';
+            document.getElementById('mail-to').value = '';
+            document.getElementById('mail-subject').value = '';
+            document.getElementById('mail-body').value = '';
+            loadOutbox();
+            showToast('✓ Gönderildi!');
+        } else {
+            status.innerHTML = '<span style="color:var(--red)">✗ ' + esc(d.message || d.error) + '</span>';
+        }
+    }).catch(e => { status.textContent = '✗ ' + e; });
+}
+
+function setRelay() {
+    const u = document.getElementById('relay-user').value.trim();
+    const p = document.getElementById('relay-pass').value.trim();
+    const status = document.getElementById('relay-status');
+    if (!u || !p) { status.textContent = 'Gmail ve şifre gerekli'; return; }
+
+    status.textContent = 'Test ediliyor...';
+    fetch('/api/mail/relay', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({user: u, pass: p})
+    }).then(r => r.json()).then(d => {
+        if (d.ok) {
+            status.innerHTML = '<span style="color:var(--green)">✓ ' + esc(d.message) + '</span>';
+            setTimeout(() => {
+                document.getElementById('relay-bar').style.display = 'none';
+                loadStatus();
+            }, 1500);
+        } else {
+            status.innerHTML = '<span style="color:var(--red)">✗ ' + esc(d.error) + '</span>';
+        }
+    }).catch(e => { status.textContent = '✗ ' + e; });
+}
+
+function sendReal() {
+    const from_ = document.getElementById('real-from').value.trim();
+    const to = document.getElementById('real-to').value.trim();
+    const subject = document.getElementById('real-subject').value.trim();
+    const body = document.getElementById('real-body').value.trim();
+    const status = document.getElementById('real-send-status');
+
+    if (!from_ || !to || !body) { status.textContent = '⚠ Kimden, kime ve mesaj gerekli!'; return; }
+
+    status.innerHTML = '<span style="color:var(--yellow)" class="pulse">⏳ Gönderiliyor... Tor devre rotasyonu denenebilir (30sn\'e kadar sürebilir)</span>';
+    fetch('/api/mail/send', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({from: from_, to, subject, body})
+    }).then(r => r.json()).then(d => {
+        if (d.ok) {
+            status.innerHTML = '<span style="color:var(--green)">✓ ' + esc(d.message) + '</span>';
+            document.getElementById('real-to').value = '';
+            document.getElementById('real-subject').value = '';
+            document.getElementById('real-body').value = '';
+            loadOutbox();
+            showToast('✓ Mail gönderildi!');
+        } else {
+            status.innerHTML = '<span style="color:var(--red)">✗ ' + esc(d.message || d.error) + '</span>';
+        }
+    }).catch(e => { status.textContent = '✗ Bağlantı hatası: ' + e; });
+}
+
+function esc(s) {
+    if (!s) return '';
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// Klavye kısayolları
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+        if (document.getElementById('fullscreen-overlay').classList.contains('active')) {
+            closeFullscreen();
+        }
+    }
+});
+
+// Bildirim izni iste
+if ('Notification' in window && Notification.permission === 'default') {
+    document.addEventListener('click', function askPerm() {
+        Notification.requestPermission();
+        document.removeEventListener('click', askPerm);
+    }, { once: true });
+}
+
+// Auto-refresh
+loadStatus();
+loadInbox();
+loadOutbox();
+setInterval(loadStatus, 5000);
+setInterval(loadInbox, 4000);
+setInterval(loadOutbox, 8000);
+</script>
+</body>
+</html>

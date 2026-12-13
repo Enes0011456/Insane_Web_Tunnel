@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Paneli</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="layout">
+        <div class="header">
+            <h1>Admin Paneli</h1>
+            <div class="subtitle"><a href="/" style="color:var(--blue);text-decoration:none;">← Ana Sayfa</a> · <a href="/logout" style="color:var(--text3);text-decoration:none;">Çıkış</a></div>
+        </div>
+
+        <!-- Stats -->
+        <div class="card">
+            <div class="card-header"><h2>📈 Genel Bakış</h2></div>
+            <div class="card-body">
+                <div class="admin-grid" id="stats-grid">
+                    <div class="admin-stat"><div class="num" id="stat-files">-</div><div class="label">Dosya</div></div>
+                    <div class="admin-stat"><div class="num" id="stat-size">-</div><div class="label">Toplam Boyut</div></div>
+                    <div class="admin-stat"><div class="num" id="stat-uploads">-</div><div class="label">Toplam Yükleme</div></div>
+                    <div class="admin-stat"><div class="num" id="stat-chats">-</div><div class="label">Chat Mesajı</div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Online users -->
+        <div class="card">
+            <div class="card-header"><h2>👥 Bağlı Kullanıcılar</h2></div>
+            <div class="card-body">
+                <div id="online-users">Yükleniyor...</div>
+            </div>
+        </div>
+
+        <!-- Upload log -->
+        <div class="card">
+            <div class="card-header"><h2>📋 Yükleme Geçmişi</h2><button class="btn btn-outline" onclick="clearLogs()">Temizle</button></div>
+            <div class="card-body">
+                <table class="log-table" style="width:100%;"><thead><tr><th>Zaman</th><th>Dosya</th><th>IP</th><th>Kullanıcı</th><th>Boyut</th></tr></thead><tbody id="log-body"></tbody></table>
+            </div>
+        </div>
+
+        <!-- Chat management -->
+        <div class="card">
+            <div class="card-header"><h2>💬 Sohbet Yönetimi</h2><button class="btn btn-red" onclick="clearChat()">Sohbeti Temizle</button></div>
+            <div class="card-body">
+                <div id="admin-chat" style="max-height:300px;overflow-y:auto;"></div>
+            </div>
+        </div>
+
+        <!-- Yetkililer -->
+        <div class="card">
+            <div class="card-header"><h2>👥 Yetkililer (yetkililer.db)</h2></div>
+            <div class="card-body">
+                <div id="users-list" style="margin-bottom:14px;font-size:13px;"></div>
+                <div class="admin-section">
+                    <div class="admin-row">
+                        <span>Kullanıcı Adı</span>
+                        <input class="input" type="text" id="user-name" placeholder="kullanıcı" autocomplete="off" style="width:180px;">
+                    </div>
+                    <div class="admin-row">
+                        <span>Şifre</span>
+                        <input class="input" type="password" id="user-pass" placeholder="yeni şifre" autocomplete="new-password" style="width:180px;">
+                    </div>
+                    <div class="admin-row">
+                        <span>Rol</span>
+                        <select class="input" id="user-role" style="width:120px;">
+                            <option value="user">user</option>
+                            <option value="admin">admin</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-green" onclick="addUser()" style="margin-top:12px;">Yetkili Ekle / Güncelle</button>
+                </div>
+                <div style="margin-top:10px;font-size:12px;color:var(--text3);">
+                    SQLite veritabanı: <code id="users-file-path">yetkililer.db</code> — ekleme/silme anında geçerli olur.
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings -->
+        <div class="card">
+            <div class="card-header"><h2>⚙️ Ayarlar</h2></div>
+            <div class="card-body">
+                <div class="admin-section">
+                    <div class="admin-row">
+                        <span>Kullanıcı Adı</span>
+                        <input class="input" type="text" id="set-username" placeholder="admin" style="width:200px;">
+                    </div>
+                    <div class="admin-row">
+                        <span>Şifre</span>
+                        <input class="input" type="password" id="set-password" placeholder="Boş = değişmez" autocomplete="new-password" style="width:200px;">
+                    </div>
+                    <div class="admin-row">
+                        <span>Kişi Başı Limit</span>
+                        <input class="input" type="number" id="set-limit" placeholder="0 = sınırsız" style="width:120px;" min="0">
+                    </div>
+                    <div class="admin-row">
+                        <span>Max Dosya (MB)</span>
+                        <input class="input" type="number" id="set-maxsize" placeholder="0 = sınırsız" style="width:120px;" min="0">
+                    </div>
+                    <button class="btn btn-blue" onclick="saveSettings()" style="margin-top:12px;">Ayarları Kaydet</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tunnel -->
+        <div class="card">
+            <div class="card-header"><h2>🌐 Tunnel Durumu</h2></div>
+            <div class="card-body">
+                <div id="tunnel-status">Yükleniyor...</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+    function showToast(msg, dur, color) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.style.background = color || 'var(--green)';
+        t.style.display = 'block';
+        setTimeout(() => { t.style.display = 'none'; }, dur || 3000);
+    }
+
+    function loadAdmin() {
+        fetch('/api/admin').then(r => r.json()).then(data => {
+            document.getElementById('stat-files').textContent = data.file_count;
+            document.getElementById('stat-size').textContent = data.total_size;
+            document.getElementById('stat-uploads').textContent = data.upload_count;
+            document.getElementById('stat-chats').textContent = data.chat_count;
+
+            // Online users
+            const ol = document.getElementById('online-users');
+            if (data.online_users && data.online_users.length) {
+                ol.innerHTML = data.online_users.map(u =>
+                    '<div class="online-badge"><span class="dot"></span>' + escHtml(u.nick) + ' (' + escHtml(u.ip) + ') — ' + escHtml(u.last_seen) + '</div>'
+                ).join(' ');
+            } else {
+                ol.innerHTML = '<span style="color:var(--text3)">Kimse bağlı değil</span>';
+            }
+
+            // Upload log
+            const lb = document.getElementById('log-body');
+            lb.innerHTML = '';
+            (data.upload_log || []).reverse().forEach(l => {
+                lb.innerHTML += '<tr><td>' + escHtml(l.time) + '</td><td>' + escHtml(l.file) + '</td><td>' + escHtml(l.ip) + '</td><td>' + escHtml(l.nick||'-') + '</td><td>' + escHtml(l.size) + '</td></tr>';
+            });
+
+            // Chat
+            const ac = document.getElementById('admin-chat');
+            if (data.chat_messages && data.chat_messages.length) {
+                ac.innerHTML = data.chat_messages.map(m =>
+                    '<div style="margin-bottom:8px;"><span style="color:' + safeColor(m.color) + ';font-weight:700;">' + escHtml(m.nick) + '</span> <span style="color:var(--text3);font-size:11px;">' + escHtml(m.time) + '</span><div style="font-size:13px;margin-top:2px;">' + escHtml(m.text) + '</div></div>'
+                ).join('');
+            } else {
+                ac.innerHTML = '<span style="color:var(--text3)">Mesaj yok</span>';
+            }
+
+            // Settings
+            document.getElementById('set-username').value = data.config.username || 'admin';
+            document.getElementById('set-password').value = '';
+            document.getElementById('set-limit').value = data.config.upload_limit || 0;
+
+            loadUsers();
+            document.getElementById('set-maxsize').value = data.config.max_file_size_mb || 0;
+
+            // Tunnel
+            const ts = document.getElementById('tunnel-status');
+            if (data.tunnel_active) {
+                var turl = data.tunnel_url ? escHtml(data.tunnel_url) : '';
+                ts.innerHTML = '<span style="color:var(--green);">● Aktif</span>' + (turl ? ' — <a href="' + turl + '" target="_blank" rel="noopener" style="color:var(--blue);">' + turl + '</a>' : '');
+            } else {
+                ts.innerHTML = '<span style="color:var(--text3);">● Kapalı</span> — Menüden başlatın';
+            }
+        }).catch(() => {
+            showToast('Admin verisi yüklenemedi', 3000, 'var(--red)');
+        });
+    }
+
+    function escHtml(s) {
+        const d = document.createElement('div');
+        d.textContent = s == null ? '' : String(s);
+        return d.innerHTML;
+    }
+
+    function safeColor(c, fallback) {
+        return /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : (fallback || 'var(--blue)');
+    }
+
+    function loadUsers() {
+        fetch('/api/admin/users').then(r => r.json()).then(data => {
+            if (!data.users) return;
+            document.getElementById('users-file-path').textContent = data.file || 'yetkililer.db';
+            const el = document.getElementById('users-list');
+            if (!data.users.length) {
+                el.innerHTML = '<span style="color:var(--text3)">Yetkili yok — aşağıdan ekleyin.</span>';
+                return;
+            }
+            el.innerHTML = data.users.map((u, i) =>
+                '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);">'
+                + '<span><b>' + escHtml(u.username) + '</b> '
+                + '<span style="color:' + (u.role === 'admin' ? 'var(--yellow)' : 'var(--text3)') + ';">[' + escHtml(u.role) + ']</span> '
+                + '<span style="color:' + (u.active ? 'var(--green)' : 'var(--red)') + ';font-size:11px;">' + (u.active ? 'aktif' : 'pasif') + '</span>'
+                + '<span style="color:var(--text3);font-size:11px;margin-left:6px;">' + (u.last_login ? 'son giriş: ' + escHtml(u.last_login) : 'hiç giriş yapmadı') + '</span></span>'
+                + '<span style="white-space:nowrap;">'
+                + '<button class="btn btn-outline" data-toggle-index="' + i + '" style="padding:4px 10px;font-size:12px;">' + (u.active ? 'Pasifleştir' : 'Aktifleştir') + '</button> '
+                + '<button class="btn btn-red" data-user-index="' + i + '" style="padding:4px 10px;font-size:12px;">Sil</button>'
+                + '</span></div>'
+            ).join('');
+            el.querySelectorAll('button[data-user-index]').forEach(btn => {
+                btn.onclick = () => deleteUser(data.users[parseInt(btn.dataset.userIndex, 10)].username);
+            });
+            el.querySelectorAll('button[data-toggle-index]').forEach(btn => {
+                btn.onclick = () => toggleUser(data.users[parseInt(btn.dataset.toggleIndex, 10)].username);
+            });
+        }).catch(() => {
+            document.getElementById('users-list').innerHTML = '<span style="color:var(--red)">Yetkililer yüklenemedi</span>';
+        });
+    }
+
+    function addUser() {
+        const username = document.getElementById('user-name').value.trim();
+        const password = document.getElementById('user-pass').value;
+        const role = document.getElementById('user-role').value;
+        if (!username || password.length < 4) {
+            showToast('Kullanıcı adı ve en az 4 karakterli şifre gerekli', 3000, 'var(--red)');
+            return;
+        }
+        fetch('/api/admin/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'add', username: username, password: password, role: role })
+        }).then(r => r.json()).then(data => {
+            if (data.ok) {
+                showToast('Yetkili kaydedildi');
+                document.getElementById('user-name').value = '';
+                document.getElementById('user-pass').value = '';
+                loadUsers();
+            } else {
+                showToast(data.error || 'Hata', 3000, 'var(--red)');
+            }
+        });
+    }
+
+    function deleteUser(username) {
+        if (!confirm(username + ' kullanıcısı silinsin mi?')) return;
+        fetch('/api/admin/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'delete', username: username })
+        }).then(r => r.json()).then(data => {
+            if (data.ok) { showToast('Silindi'); loadUsers(); }
+            else showToast(data.error || 'Hata', 3000, 'var(--red)');
+        });
+    }
+
+    function toggleUser(username) {
+        fetch('/api/admin/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'toggle', username: username })
+        }).then(r => r.json()).then(data => {
+            if (data.ok) { showToast('Durum değiştirildi'); loadUsers(); }
+            else showToast(data.error || 'Hata', 3000, 'var(--red)');
+        });
+    }
+
+    function saveSettings() {
+        const settings = {
+            username: document.getElementById('set-username').value,
+            password: document.getElementById('set-password').value,
+            upload_limit: parseInt(document.getElementById('set-limit').value) || 0,
+            max_file_size_mb: parseInt(document.getElementById('set-maxsize').value) || 0,
+        };
+        fetch('/api/admin/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(settings)
+        }).then(r => r.json()).then(data => {
+            if (data.ok) showToast('Ayarlar kaydedildi!');
+            else showToast('Hata!', 3000, 'var(--red)');
+        });
+    }
+
+    function clearChat() {
+        if (!confirm('Tüm sohbet silinecek?')) return;
+        fetch('/api/admin/clear-chat', { method: 'POST' }).then(() => {
+            showToast('Sohbet temizlendi!');
+            loadAdmin();
+        });
+    }
+
+    function clearLogs() {
+        if (!confirm('Tüm loglar silinecek?')) return;
+        fetch('/api/admin/clear-logs', { method: 'POST' }).then(() => {
+            showToast('Loglar temizlendi!');
+            loadAdmin();
+        });
+    }
+
+    loadAdmin();
+    setInterval(loadAdmin, 5000);
+    </script>
+</body>
+</html>

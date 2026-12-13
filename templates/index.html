@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dosya Paneli</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <canvas id="ambient-sky" aria-hidden="true"></canvas>
+    <pre id="ambient-ghost" aria-hidden="true"></pre>
+    <div class="layout">
+        <div class="header">
+            <h1>Dosya Paneli</h1>
+            <div class="subtitle"><span class="dot"></span>Sunucu aktif</div>
+            <div style="margin-top:8px;font-size:13px;">
+                <a href="/" style="color:var(--blue);text-decoration:none;margin:0 8px;">📁 Dosyalar</a>
+                <a href="/mail" style="color:var(--blue);text-decoration:none;margin:0 8px;">📧 Mail</a>
+                <a href="/admin" style="color:var(--text3);text-decoration:none;margin:0 8px;">⚙ Admin</a>
+                <a href="/logout" style="color:var(--text3);text-decoration:none;margin:0 8px;">🚪 Çıkış</a>
+            </div>
+            <div id="online-bar" class="online-list" style="justify-content:center;margin-top:10px;"></div>
+        </div>
+
+        <!-- Upload card -->
+        <div class="card">
+            <div class="tab-bar">
+                <button class="tab active" onclick="switchTab('upload')"><span class="tab-icon">📁</span> Yükle</button>
+                <button class="tab" onclick="switchTab('code')"><span class="tab-icon">🐍</span> Kod</button>
+                <button class="tab" onclick="switchTab('note')"><span class="tab-icon">📝</span> Not</button>
+            </div>
+
+            <div id="tab-upload" class="tab-content active">
+                <div id="drop-zone" class="drop-zone">
+                    <div class="drop-icon">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#38B2AC" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    </div>
+                    <div class="drop-text">Dosyaları sürükle & bırak</div>
+                    <div class="drop-hint">veya tıklayarak seç</div>
+                </div>
+                <input type="file" id="file-input" multiple style="margin-bottom:8px;">
+                <div id="upload-info"></div>
+                <div class="progress-wrap" id="progress-wrap">
+                    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+                    <div class="progress-text" id="progress-text"></div>
+                </div>
+                <button class="btn btn-green" onclick="handleUpload()">Yükle</button>
+            </div>
+
+            <div id="tab-code" class="tab-content">
+                <input class="input" type="text" id="code_filename" placeholder="dosya_adi.py">
+                <textarea id="code_content" class="textarea" placeholder="# Python kodunuzu buraya yazın..."></textarea>
+                <button class="btn btn-green" onclick="submitCode()">Kaydet</button>
+            </div>
+
+            <div id="tab-note" class="tab-content">
+                <input class="input" type="text" id="note_filename" placeholder="not_adi.txt">
+                <textarea id="note_content" class="textarea" placeholder="Notunuzu buraya yazın..."></textarea>
+                <button class="btn btn-green" onclick="submitNote()">Kaydet</button>
+            </div>
+        </div>
+
+        <!-- Files card -->
+        <div class="card">
+            <div class="card-header">
+                <h2>Dosyalar <span id="file-count"></span></h2>
+                <button class="btn btn-outline" onclick="downloadZip()">📦 ZIP İndir</button>
+            </div>
+            <div class="card-body" style="padding-top:12px;">
+                <div class="search-wrap">
+                    <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#576B62" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" id="search-box" class="search-input" placeholder="Dosya ara..." oninput="filterFiles()">
+                </div>
+                <div id="skeleton-loader">
+                    <div class="skeleton-row"><div class="skeleton skeleton-bar skel-name"></div><div class="skeleton skeleton-bar skel-size"></div><div class="skeleton skeleton-bar skel-date"></div></div>
+                    <div class="skeleton-row"><div class="skeleton skeleton-bar skel-name"></div><div class="skeleton skeleton-bar skel-size"></div><div class="skeleton skeleton-bar skel-date"></div></div>
+                    <div class="skeleton-row"><div class="skeleton skeleton-bar skel-name"></div><div class="skeleton skeleton-bar skel-size"></div><div class="skeleton skeleton-bar skel-date"></div></div>
+                </div>
+                <table id="file-table" style="display:none;">
+                    <thead><tr class="sort-head">
+                        <th onclick="sortFiles('name')">İsim <span class="sort-arrow">⇅</span></th>
+                        <th onclick="sortFiles('size')">Boyut <span class="sort-arrow">⇅</span></th>
+                        <th onclick="sortFiles('mtime')">Tarih <span class="sort-arrow">⇅</span></th>
+                        <th>İşlem</th>
+                    </tr></thead>
+                    <tbody id="file-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Disk chart -->
+        <div class="card">
+            <div class="card-header"><h2>📊 Disk Kullanımı</h2><span class="chart-total" id="total-size"></span></div>
+            <div class="card-body">
+                <div class="chart-wrap">
+                    <canvas id="disk-chart" class="chart-canvas" width="140" height="140"></canvas>
+                    <div class="chart-legend" id="chart-legend"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat -->
+        <div class="card chat-card">
+            <div class="card-header"><h2>💬 Sohbet</h2></div>
+            <div id="chat-nick-setup" class="chat-nick-setup">
+                <h3>Takma adını seç</h3>
+                <input class="input" type="text" id="nick-input" placeholder="Adın..." maxlength="20" style="max-width:250px;display:inline-block;">
+                <div class="nick-colors" id="nick-colors">
+                    <div class="nick-color selected" data-color="#58a6ff" style="background:#58a6ff;"></div>
+                    <div class="nick-color" data-color="#f78166" style="background:#f78166;"></div>
+                    <div class="nick-color" data-color="#3fb950" style="background:#3fb950;"></div>
+                    <div class="nick-color" data-color="#d2a8ff" style="background:#d2a8ff;"></div>
+                    <div class="nick-color" data-color="#ff7b72" style="background:#ff7b72;"></div>
+                    <div class="nick-color" data-color="#79c0ff" style="background:#79c0ff;"></div>
+                    <div class="nick-color" data-color="#ffa657" style="background:#ffa657;"></div>
+                    <div class="nick-color" data-color="#f0883e" style="background:#f0883e;"></div>
+                </div>
+                <button class="btn btn-green" style="max-width:250px;" onclick="setNickname()">Sohbete Katıl</button>
+            </div>
+            <div id="chat-area" style="display:none;">
+                <div class="chat-messages" id="chat-messages">
+                    <div class="chat-empty">Henüz mesaj yok</div>
+                </div>
+                <form class="chat-form" onsubmit="return sendChat()">
+                    <input class="input" type="text" id="chat-input" placeholder="Mesaj yaz..." required maxlength="500">
+                    <button type="submit" class="btn btn-green" style="width:auto;margin:0;">Gönder</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- QR -->
+        <div class="card" id="qr-panel">
+            <div class="card-header"><h2>QR Kod</h2></div>
+            <div class="card-body" style="text-align:center;">
+                <canvas id="qr-canvas"></canvas>
+                <div class="qr-url" id="qr-url"></div>
+            </div>
+        </div>
+
+        <!-- Log -->
+        <div class="card" id="log-card" style="display:none;">
+            <div class="card-header"><h2>Yükleme Geçmişi</h2></div>
+            <div class="card-body">
+                <table class="log-table" id="log-table"><tr><th>Zaman</th><th>Dosya</th><th>IP</th><th>Boyut</th></tr></table>
+            </div>
+        </div>
+
+        <div class="status-bar">Dosya Paneli</div>
+    </div>
+
+    <!-- Modals -->
+    <div class="modal-overlay" id="modal" onclick="if(event.target===this)closeModal()">
+        <div class="modal">
+            <button class="modal-close" onclick="closeModal()">✕</button>
+            <div id="modal-content"></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="dup-modal">
+        <div class="dup-modal">
+            <h3>Dosya zaten mevcut!</h3>
+            <div class="dup-name" id="dup-filename"></div>
+            <input class="input" type="text" id="dup-newname" placeholder="Yeni dosya adı...">
+            <div class="dup-btns">
+                <button class="btn btn-outline" onclick="dupRename()">Yeni İsimle</button>
+                <button class="btn btn-green" style="width:auto;" onclick="dupAuto()">Otomatik (__1, __2)</button>
+            </div>
+            <button class="btn btn-outline" onclick="dupCancel()" style="width:100%;margin-top:8px;">İptal</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="/static/app.js"></script>
+    <script src="/static/ambient.js"></script>
+</body>
+</html>

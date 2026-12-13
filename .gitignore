@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Gizli dosyalar — ASLA repoya eklenmemeli
+yetkililer.db
+.yetkili_key
+.yetkili_api_key
+.env
+
+# Yüklenen dosyalar
+kullanıcdan_gelen/*
+!kullanıcdan_gelen/.gitkeep
+
+# Sistem / editör
+.DS_Store
+*.swp
